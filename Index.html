@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Librería Online</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; }
+        header { background: #2c3e50; color: white; padding: 1rem; text-align: center; }
+        nav { display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; }
+        .nav-btn { padding: 0.5rem 1rem; border: none; background: #34495e; color: white; cursor: pointer; }
+        .nav-btn.active { background: #e74c3c; }
+        main { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        .seccion { display: none; }
+        .seccion-activa { display: block; }
+        .filtros { display: flex; gap: 1rem; margin-bottom: 2rem; }
+        .filtros input, .filtros select { padding: 0.5rem; flex: 1; }
+        .grid-libros { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+        .libro-card { background: white; padding: 1rem; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .libro-titulo { font-weight: bold; margin-bottom: 0.5rem; }
+        .libro-precio { color: #e74c3c; font-size: 1.2rem; margin: 0.5rem 0; }
+        .libro-acciones { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        .btn-editar { background: #3498db; color: white; border: none; padding: 0.5rem; flex: 1; cursor: pointer; }
+        .btn-eliminar { background: #e74c3c; color: white; border: none; padding: 0.5rem; flex: 1; cursor: pointer; }
+        .form-libro { background: white; padding: 2rem; border-radius: 8px; max-width: 500px; margin: 0 auto; }
+        .campo { margin-bottom: 1rem; }
+        .campo label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+        .campo input, .campo select, .campo textarea { width: 100%; padding: 0.5rem; border: 1px solid #ddd; }
+        .botones-form { display: flex; gap: 1rem; }
+        .btn-guardar { background: #27ae60; color: white; border: none; padding: 0.75rem 2rem; cursor: pointer; flex: 1; }
+        .btn-cancelar { background: #95a5a6; color: white; border: none; padding: 0.75rem 2rem; cursor: pointer; flex: 1; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+        .modal-contenido { background: white; margin: 20% auto; padding: 2rem; border-radius: 8px; max-width: 400px; text-align: center; }
+        .modal-botones { display: flex; gap: 1rem; margin-top: 1rem; }
+        .btn-danger { background: #e74c3c; color: white; border: none; padding: 0.75rem 1.5rem; cursor: pointer; flex: 1; }
+        .btn-secondary { background: #95a5a6; color: white; border: none; padding: 0.75rem 1.5rem; cursor: pointer; flex: 1; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>📚 Librería Online</h1>
+        <nav>
+            <button id="btnCatalogo" class="nav-btn active">Catálogo</button>
+            <button id="btnAgregar" class="nav-btn">Agregar Libro</button>
+        </nav>
+    </header>
+
+    <main>
+        <section id="catalogo" class="seccion seccion-activa">
+            <h2>Catálogo de Libros</h2>
+            <div class="filtros">
+                <input type="text" id="buscarLibro" placeholder="Buscar...">
+                <select id="filtroCategoria">
+                    <option value="">Todas</option>
+                    <option value="Ficción">Ficción</option>
+                    <option value="No Ficción">No Ficción</option>
+                    <option value="Literatura">Literatura</option>
+                </select>
+            </div>
+            <div id="lista-libros" class="grid-libros"></div>
+        </section>
+
+        <section id="formulario-libro" class="seccion">
+            <h2 id="titulo-formulario">Agregar Libro</h2>
+            <form id="formLibro" class="form-libro">
+                <input type="hidden" id="libroId">
+                <div class="campo">
+                    <label for="titulo">Título:</label>
+                    <input type="text" id="titulo" required>
+                </div>
+                <div class="campo">
+                    <label for="autor">Autor:</label>
+                    <input type="text" id="autor" required>
+                </div>
+                <div class="campo">
+                    <label for="precio">Precio:</label>
+                    <input type="number" id="precio" step="0.01" required>
+                </div>
+                <div class="campo">
+                    <label for="stock">Stock:</label>
+                    <input type="number" id="stock" required>
+                </div>
+                <div class="campo">
+                    <label for="categoria">Categoría:</label>
+                    <select id="categoria" required>
+                        <option value="">Seleccionar</option>
+                        <option value="Ficción">Ficción</option>
+                        <option value="No Ficción">No Ficción</option>
+                        <option value="Literatura">Literatura</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="descripcion">Descripción:</label>
+                    <textarea id="descripcion" rows="3"></textarea>
+                </div>
+                <div class="botones-form">
+                    <button type="submit" class="btn-guardar">Guardar</button>
+                    <button type="button" id="btnCancelar" class="btn-cancelar">Cancelar</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <div id="modalConfirmacion" class="modal">
+        <div class="modal-contenido">
+            <h3>¿Eliminar libro?</h3>
+            <p>¿Estás seguro de eliminar este libro?</p>
+            <div class="modal-botones">
+                <button id="btnConfirmarEliminar" class="btn-danger">Eliminar</button>
+                <button id="btnCancelarEliminar" class="btn-secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class LibreriaApp {
+            constructor() {
+                this.API_URL = '/api';
+                this.libroAEliminar = null;
+                this.inicializarApp();
+            }
+
+            inicializarApp() {
+                this.configurarEventListeners();
+                this.cargarCatalogo();
+            }
+
+            configurarEventListeners() {
+                document.getElementById('btnCatalogo').addEventListener('click', () => this.mostrarSeccion('catalogo'));
+                document.getElementById('btnAgregar').addEventListener('click', () => this.mostrarFormularioNuevo());
+                document.getElementById('btnCancelar').addEventListener('click', () => this.mostrarSeccion('catalogo'));
+                document.getElementById('formLibro').addEventListener('submit', (e) => this.guardarLibro(e));
+                document.getElementById('buscarLibro').addEventListener('input', () => this.filtrarLibros());
+                document.getElementById('filtroCategoria').addEventListener('change', () => this.filtrarLibros());
+                document.getElementById('btnConfirmarEliminar').addEventListener('click', () => this.eliminarLibro());
+                document.getElementById('btnCancelarEliminar').addEventListener('click', () => this.cerrarModal());
+            }
+
+            async cargarCatalogo() {
+                try {
+                    const response = await fetch(`${this.API_URL}/libros`);
+                    const libros = await response.json();
+                    this.mostrarLibros(libros);
+                } catch (error) {
+                    alert('Error al cargar libros');
+                }
+            }
+
+            mostrarLibros(libros) {
+                const contenedor = document.getElementById('lista-libros');
+                contenedor.innerHTML = libros.map(libro => `
+                    <div class="libro-card">
+                        <div class="libro-titulo">${libro.titulo}</div>
+                        <div>Autor: ${libro.autor}</div>
+                        <div class="libro-precio">$${libro.precio}</div>
+                        <div>Stock: ${libro.stock}</div>
+                        <div>Categoría: ${libro.categoria}</div>
+                        ${libro.descripcion ? `<div>${libro.descripcion}</div>` : ''}
+                        <div class="libro-acciones">
+                            <button class="btn-editar" onclick="app.mostrarFormularioEditar(${libro.id})">Editar</button>
+                            <button class="btn-eliminar" onclick="app.mostrarModalEliminar(${libro.id})">Eliminar</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            filtrarLibros() {
+                const busqueda = document.getElementById('buscarLibro').value.toLowerCase();
+                const categoria = document.getElementById('filtroCategoria').value;
+                const libros = document.querySelectorAll('.libro-card');
+                
+                libros.forEach(libro => {
+                    const titulo = libro.querySelector('.libro-titulo').textContent.toLowerCase();
+                    const autor = libro.querySelector('div:nth-child(2)').textContent.toLowerCase();
+                    const cat = libro.querySelector('div:nth-child(5)').textContent.replace('Categoría: ', '');
+                    
+                    const coincideBusqueda = titulo.includes(busqueda) || autor.includes(busqueda);
+                    const coincideCategoria = !categoria || cat === categoria;
+                    
+                    libro.style.display = (coincideBusqueda && coincideCategoria) ? 'block' : 'none';
+                });
+            }
+
+            mostrarSeccion(seccionId) {
+                document.querySelectorAll('.seccion').forEach(seccion => seccion.classList.remove('seccion-activa'));
+                document.getElementById(seccionId).classList.add('seccion-activa');
+                document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+                document.querySelector(`[id^="btn${seccionId.charAt(0).toUpperCase() + seccionId.slice(1)}"]`).classList.add('active');
+            }
+
+            mostrarFormularioNuevo() {
+                document.getElementById('titulo-formulario').textContent = 'Agregar Libro';
+                document.getElementById('formLibro').reset();
+                document.getElementById('libroId').value = '';
+                this.mostrarSeccion('formulario-libro');
+            }
+
+            async mostrarFormularioEditar(id) {
+                try {
+                    const response = await fetch(`${this.API_URL}/libros/${id}`);
+                    const libro = await response.json();
+                    
+                    document.getElementById('titulo-formulario').textContent = 'Editar Libro';
+                    document.getElementById('libroId').value = libro.id;
+                    document.getElementById('titulo').value = libro.titulo;
+                    document.getElementById('autor').value = libro.autor;
+                    document.getElementById('precio').value = libro.precio;
+                    document.getElementById('stock').value = libro.stock;
+                    document.getElementById('categoria').value = libro.categoria;
+                    document.getElementById('descripcion').value = libro.descripcion || '';
+                    
+                    this.mostrarSeccion('formulario-libro');
+                } catch (error) {
+                    alert('Error al cargar libro');
+                }
+            }
+
+            async guardarLibro(event) {
+                event.preventDefault();
+                
+                const libroId = document.getElementById('libroId').value;
+                const libro = {
+                    titulo: document.getElementById('titulo').value,
+                    autor: document.getElementById('autor').value,
+                    precio: parseFloat(document.getElementById('precio').value),
+                    stock: parseInt(document.getElementById('stock').value),
+                    categoria: document.getElementById('categoria').value,
+                    descripcion: document.getElementById('descripcion').value
+                };
+
+                try {
+                    const url = libroId ? `${this.API_URL}/libros/${libroId}` : `${this.API_URL}/libros`;
+                    const method = libroId ? 'PUT' : 'POST';
+                    
+                    const response = await fetch(url, {
+                        method: method,
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(libro)
+                    });
+
+                    if (response.ok) {
+                        this.mostrarSeccion('catalogo');
+                        this.cargarCatalogo();
+                        alert(libroId ? 'Libro actualizado' : 'Libro agregado');
+                    }
+                } catch (error) {
+                    alert('Error al guardar libro');
+                }
+            }
+
+            mostrarModalEliminar(id) {
+                this.libroAEliminar = id;
+                document.getElementById('modalConfirmacion').style.display = 'block';
+            }
+
+            cerrarModal() {
+                this.libroAEliminar = null;
+                document.getElementById('modalConfirmacion').style.display = 'none';
+            }
+
+            async eliminarLibro() {
+                if (!this.libroAEliminar) return;
+
+                try {
+                    const response = await fetch(`${this.API_URL}/libros/${this.libroAEliminar}`, { method: 'DELETE' });
+                    if (response.ok) {
+                        this.cerrarModal();
+                        this.cargarCatalogo();
+                        alert('Libro eliminado');
+                    }
+                } catch (error) {
+                    alert('Error al eliminar libro');
+                }
+            }
+        }
+
+        const app = new LibreriaApp();
+    </script>
+</body>
+</html>
