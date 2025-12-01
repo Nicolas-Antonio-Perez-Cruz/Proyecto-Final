@@ -6,13 +6,19 @@ const mysql = require('mysql2/promise');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Configuración de MySQL
+// Configuración de MySQL MEJORADA
 const dbConfig = {
     host: process.env.MYSQLHOST || 'localhost',
     user: process.env.MYSQLUSER || 'root',
     password: process.env.MYSQLPASSWORD || '',
-    database: process.env.MYSQLDATABASE || 'libreria',
-    port: process.env.MYSQLPORT || 3306
+    database: process.env.MYSQLDATABASE || 'railway', // ← IMPORTANTE: 'railway'
+    port: process.env.MYSQLPORT || 3306,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    acquireTimeout: 60000,
+    timeout: 60000,
+    reconnect: true
 };
 
 let pool;
@@ -22,10 +28,17 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname));
 
-// Función para conectar a la base de datos
+// Función mejorada para conectar a la base de datos
 async function connectDB() {
     try {
         console.log('🔌 Conectando a la base de datos...');
+        console.log('📋 Configuración:', {
+            host: dbConfig.host,
+            user: dbConfig.user,
+            database: dbConfig.database,
+            port: dbConfig.port
+        });
+        
         pool = mysql.createPool(dbConfig);
         
         // Probar la conexión
@@ -35,15 +48,22 @@ async function connectDB() {
         
     } catch (error) {
         console.error('❌ Error conectando a MySQL:', error.message);
-        console.log('💡 Verifica las variables de entorno en Railway');
-        process.exit(1);
+        console.log('🔧 Verifica las variables de entorno en Railway');
+        
+        // No cerrar la aplicación, intentar continuar
+        console.log('🔄 Continuando sin conexión a BD...');
     }
 }
 
-// Función para inicializar la base de datos automáticamente
+// Función para inicializar la base de datos (más robusta)
 async function inicializarBaseDeDatos() {
     try {
-        console.log('🔄 Verificando/creando estructura de base de datos...');
+        if (!pool) {
+            console.log('❌ No hay conexión a BD, omitiendo inicialización');
+            return;
+        }
+        
+        console.log('🔄 Verificando estructura de base de datos...');
         
         // Crear tabla si no existe
         const createTableSQL = `
@@ -72,12 +92,7 @@ async function inicializarBaseDeDatos() {
             const librosEjemplo = [
                 ['Cien años de soledad', 'Gabriel García Márquez', 25.99, 15, 'Literatura', 'Una obra maestra del realismo mágico'],
                 ['El principito', 'Antoine de Saint-Exupéry', 18.50, 20, 'Ficción', 'Un cuento poético con ilustraciones'],
-                ['Sapiens: De animales a dioses', 'Yuval Noah Harari', 32.75, 8, 'No Ficción', 'Historia de la humanidad'],
-                ['1984', 'George Orwell', 22.00, 12, 'Ciencia Ficción', 'Una distopía sobre el control totalitario'],
-                ['Orgullo y prejuicio', 'Jane Austen', 19.99, 18, 'Literatura', 'Historia de amor en la Inglaterra del siglo XIX'],
-                ['El Hobbit', 'J.R.R. Tolkien', 28.50, 10, 'Fantasía', 'Aventura épica en la Tierra Media'],
-                ['Crimen y castigo', 'Fyodor Dostoevsky', 26.80, 7, 'Literatura', 'Novela psicológica sobre la culpa y la redención'],
-                ['Harry Potter y la piedra filosofal', 'J.K. Rowling', 24.99, 25, 'Fantasía', 'El comienzo de la aventura en Hogwarts']
+                ['Sapiens: De animales a dioses', 'Yuval Noah Harari', 32.75, 8, 'No Ficción', 'Historia de la humanidad']
             ];
 
             for (const libro of librosEjemplo) {
@@ -86,19 +101,23 @@ async function inicializarBaseDeDatos() {
                     libro
                 );
             }
-            console.log('✅ ' + librosEjemplo.length + ' libros de ejemplo insertados correctamente');
+            console.log('✅ ' + librosEjemplo.length + ' libros insertados');
         } else {
             console.log(`✅ La base de datos ya tiene ${totalLibros} libros`);
         }
 
     } catch (error) {
-        console.error('❌ Error al inicializar base de datos:', error);
+        console.error('⚠️ Error al inicializar base de datos:', error.message);
+        console.log('🔄 Continuando sin datos iniciales...');
     }
 }
 
-// Rutas de la API
+// Rutas de la API con manejo de errores mejorado
 app.get('/api/libros', async (req, res) => {
     try {
+        if (!pool) {
+            return res.status(503).json({ error: 'Base de datos no disponible' });
+        }
         const [rows] = await pool.execute('SELECT * FROM libros ORDER BY fecha_creacion DESC');
         res.json(rows);
     } catch (error) {
@@ -109,6 +128,9 @@ app.get('/api/libros', async (req, res) => {
 
 app.get('/api/libros/:id', async (req, res) => {
     try {
+        if (!pool) {
+            return res.status(503).json({ error: 'Base de datos no disponible' });
+        }
         const [rows] = await pool.execute('SELECT * FROM libros WHERE id = ?', [req.params.id]);
         if (rows.length === 0) {
             return res.status(404).json({ error: 'Libro no encontrado' });
@@ -122,6 +144,9 @@ app.get('/api/libros/:id', async (req, res) => {
 
 app.post('/api/libros', async (req, res) => {
     try {
+        if (!pool) {
+            return res.status(503).json({ error: 'Base de datos no disponible' });
+        }
         const { titulo, autor, precio, stock, categoria, descripcion } = req.body;
         
         if (!titulo || !autor || !precio || !stock || !categoria) {
@@ -152,6 +177,9 @@ app.post('/api/libros', async (req, res) => {
 
 app.put('/api/libros/:id', async (req, res) => {
     try {
+        if (!pool) {
+            return res.status(503).json({ error: 'Base de datos no disponible' });
+        }
         const { titulo, autor, precio, stock, categoria, descripcion } = req.body;
         
         if (!titulo || !autor || !precio || !stock || !categoria) {
@@ -186,6 +214,9 @@ app.put('/api/libros/:id', async (req, res) => {
 
 app.delete('/api/libros/:id', async (req, res) => {
     try {
+        if (!pool) {
+            return res.status(503).json({ error: 'Base de datos no disponible' });
+        }
         const [result] = await pool.execute('DELETE FROM libros WHERE id = ?', [req.params.id]);
         
         if (result.affectedRows === 0) {
@@ -201,9 +232,11 @@ app.delete('/api/libros/:id', async (req, res) => {
 
 // Ruta de salud
 app.get('/health', (req, res) => {
+    const dbStatus = pool ? 'connected' : 'disconnected';
     res.json({ 
         status: 'OK', 
-        message: 'Servidor funcionando correctamente',
+        database: dbStatus,
+        message: 'Servidor funcionando',
         timestamp: new Date().toISOString()
     });
 });
@@ -213,31 +246,28 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Iniciar servidor
+// Ruta de prueba simple
+app.get('/test', (req, res) => {
+    res.json({ message: '✅ El servidor está funcionando!' });
+});
+
+// Iniciar servidor MEJORADO
 async function startServer() {
     try {
         await connectDB();
         await inicializarBaseDeDatos();
         
-        app.listen(PORT, () => {
-            console.log('🚀 Servidor corriendo en http://localhost:' + PORT);
-            console.log('📍 Health check: http://localhost:' + PORT + '/health');
-            console.log('📚 API Libros: http://localhost:' + PORT + '/api/libros');
+        app.listen(PORT, '0.0.0.0', () => {
+            console.log('🚀 Servidor corriendo en puerto:' + PORT);
+            console.log('📍 Health check: /health');
+            console.log('📍 Test: /test');
+            console.log('📚 API Libros: /api/libros');
         });
     } catch (error) {
-        console.error('❌ No se pudo iniciar el servidor:', error);
-        process.exit(1);
+        console.error('❌ Error crítico:', error);
+        // No usar process.exit(), dejar que Railway maneje el error
     }
 }
-
-// Manejar cierre graceful
-process.on('SIGINT', async () => {
-    console.log('🛑 Cerrando servidor...');
-    if (pool) {
-        await pool.end();
-    }
-    process.exit(0);
-});
 
 // Iniciar la aplicación
 startServer();
